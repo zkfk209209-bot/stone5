@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>돌다리 건너기 게임</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: linear-gradient(#87CEFA, #4FC3F7 30%, #1E88E5 60%, #0D47A1 90%);
+    font-family: 'Comic Sans MS', sans-serif;
+    user-select: none;
+  }
+
+  h1 {
+    text-align: center;
+    margin: 10px;
+    color: #fff;
+    text-shadow: 2px 2px 4px #000;
+  }
+
+  #game {
+    position: relative;
+    width: 100%;
+    height: 85vh;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+  }
+
+  #pond {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 60%;
+    background: radial-gradient(circle at 50% 10%, #4FC3F7, #0288D1);
+    animation: waves 3s infinite ease-in-out alternate;
+  }
+
+  @keyframes waves {
+    0% { transform: translateY(0px); }
+    100% { transform: translateY(5px); }
+  }
+
+  .land {
+    position: absolute;
+    bottom: 0;
+    width: 10%;
+    height: 100%;
+    background: linear-gradient(#2E7D32, #1B5E20);
+    z-index: 1;
+  }
+
+  #leftLand { left: 0; }
+  #rightLand { right: 0; }
+
+  .bridge {
+    position: absolute;
+    width: 10%;
+    height: 22%;
+    border-radius: 50%;
+    background: #6D4C41;
+    box-shadow: inset -4px -6px 8px rgba(0,0,0,0.4);
+    transform: scale(1);
+    transition: transform 0.3s, background 0.3s;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .bridge:active {
+    transform: scale(0.95);
+  }
+
+  #boy {
+    position: absolute;
+    bottom: 55%;
+    left: 3%;
+    width: 60px;
+    height: 120px;
+    background: #ffdbac;
+    border-radius: 20px;
+    z-index: 2;
+  }
+
+  #boy::before {
+    content: "";
+    position: absolute;
+    top: -40px;
+    left: 8px;
+    width: 44px;
+    height: 44px;
+    background: #ffdbac;
+    border-radius: 50%;
+    border: 2px solid #000;
+  }
+
+  #boy::after {
+    content: "";
+    position: absolute;
+    top: 50px;
+    left: 0;
+    width: 60px;
+    height: 60px;
+    background: #2196F3;
+    border-radius: 10px;
+  }
+
+  .eye {
+    position: absolute;
+    top: -25px;
+    width: 8px;
+    height: 8px;
+    background: #000;
+    border-radius: 50%;
+  }
+  .eye.left { left: 18px; }
+  .eye.right { right: 18px; }
+
+  .mouth {
+    position: absolute;
+    top: -15px;
+    left: 20px;
+    width: 20px;
+    height: 4px;
+    background: #000;
+    border-radius: 2px;
+  }
+
+  #message {
+    position: absolute;
+    top: 80px;
+    width: 100%;
+    text-align: center;
+    font-size: 2em;
+    color: #fff;
+    text-shadow: 2px 2px 5px #000;
+  }
+
+  #timer {
+    position: absolute;
+    top: 15px;
+    right: 30px;
+    color: white;
+    font-size: 1.5em;
+  }
+
+  .broken {
+    background: #3E2723;
+    transform: scale(0.8) rotate(15deg);
+    opacity: 0.7;
+  }
+
+  button {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 25px;
+    border: none;
+    background: #2E7D32;
+    color: white;
+    font-size: 1em;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<h1>돌다리 건너기 게임</h1>
+<div id="timer">⏰ 60</div>
+<div id="game">
+  <div id="pond"></div>
+  <div id="leftLand" class="land"></div>
+  <div id="rightLand" class="land"></div>
+  <div id="boy">
+    <div class="eye left"></div>
+    <div class="eye right"></div>
+    <div class="mouth"></div>
+  </div>
+  <div id="message"></div>
+  <button id="restart">다시 시작</button>
+</div>
+
+<script>
+const words = [
+  { word: "apple", meaning: "사과" },
+  { word: "book", meaning: "책" },
+  { word: "cat", meaning: "고양이" },
+  { word: "sun", meaning: "태양" },
+  { word: "water", meaning: "물" },
+  { word: "tree", meaning: "나무" }
+];
+
+let bridges = [];
+let currentStep = 0;
+let correctPositions = []; // [ {col, row}, ... ]
+let timeLeft = 60;
+let timer;
+let boy = document.getElementById("boy");
+let message = document.getElementById("message");
+
+function randomizeAnswers() {
+  correctPositions = [];
+  for (let i = 1; i <= 6; i++) {
+    let row = Math.random() < 0.5 ? 1 : 2; // 윗줄(1) 또는 아랫줄(2)
+    correctPositions.push({ col: i, row });
+  }
+}
+
+function setupBridges() {
+  document.querySelectorAll(".bridge").forEach(b => b.remove());
+  bridges = [];
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 2; j++) {
+      let div = document.createElement("div");
+      div.className = "bridge";
+      div.style.left = `${15 + i * 12}%`;
+      div.style.bottom = `${j === 0 ? 40 : 25}%`;
+      div.dataset.col = i + 1;
+      div.dataset.row = j + 1;
+      document.getElementById("game").appendChild(div);
+      bridges.push(div);
+    }
+  }
+}
+
+function showQuestion() {
+  message.innerHTML = `문제 ${currentStep+1}: ${words[currentStep].word}`;
+  bridges.forEach(b => {
+    b.textContent = "";
+    b.onclick = null;
+  });
+
+  const correct = correctPositions[currentStep];
+  bridges.forEach(b => {
+    if (parseInt(b.dataset.col) === correct.col && parseInt(b.dataset.row) === correct.row) {
+      b.textContent = words[currentStep].meaning;
+      b.onclick = () => correctClick(b);
+    } else if (parseInt(b.dataset.col) === correct.col) {
+      b.textContent = ["사자","물고기","하늘","집","연필","코끼리"][Math.floor(Math.random()*6)];
+      b.onclick = () => wrongClick(b);
+    }
+  });
+}
+
+function correctClick(b) {
+  message.textContent = "✅ Correct!";
+  moveBoy(b);
+  currentStep++;
+  if (currentStep < 6) {
+    setTimeout(showQuestion, 1000);
+  } else {
+    setTimeout(() => {
+      message.textContent = "🎉 Clear!!";
+      clearInterval(timer);
+    }, 1000);
+  }
+}
+
+function wrongClick(b) {
+  message.textContent = "❌ Lose!";
+  b.classList.add("broken");
+  moveBoy(b);
+  setTimeout(() => {
+    boy.style.bottom = "10%";
+    message.textContent = "😢 물에 빠졌어요!";
+    clearInterval(timer);
+  }, 800);
+}
+
+function moveBoy(target) {
+  const rect = target.getBoundingClientRect();
+  const gameRect = document.getElementById("game").getBoundingClientRect();
+  boy.style.left = rect.left - gameRect.left + rect.width/2 - 30 + "px";
+  boy.style.bottom = target.style.bottom;
+}
+
+function startGame() {
+  currentStep = 0;
+  timeLeft = 60;
+  randomizeAnswers();
+  setupBridges();
+  showQuestion();
+  boy.style.left = "3%";
+  boy.style.bottom = "55%";
+  message.textContent = "";
+  clearInterval(timer);
+  timer = setInterval(() => {
+    timeLeft--;
+    document.getElementById("timer").textContent = `⏰ ${timeLeft}`;
+    if (timeLeft <= 0) {
+      clearInterval(timer);
+      message.textContent = "⏳ 시간 초과!";
+    }
+  }, 1000);
+}
+
+document.getElementById("restart").onclick = startGame;
+
+startGame();
+</script>
+</body>
+</html>
